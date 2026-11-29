@@ -8,6 +8,13 @@ adhere to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## [2.71.6] - 2026-11-29
+
+### Fixed
+
+- Merge-bot now counts a merge-queue entry as landing only when the GitHub App's arm operation succeeded.
+- Merge-bot correctly counts a merge-queue entry as armed in the CI workflow.
+
 ## [2.71.5] - 2026-11-22
 
 No user-visible changes.
