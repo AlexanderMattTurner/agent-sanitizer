@@ -79,6 +79,12 @@ if [[ "$(jq -r '.auto_merge.enabled_by.login // ""' <<<"$pr")" == "$BOT_LOGIN" ]
   echo "PR #${PR_NUMBER} is armed by ${BOT_LOGIN}. The required checks still gate the merge."
   exit 0
 fi
+# A merge queue takes a green PR in at once and clears its auto_merge, so a PR
+# the App just queued reads as unarmed. It lands from the queue as the App.
+if [[ "$(gh pr view "$PR_NUMBER" --json isInMergeQueue --jq '.isInMergeQueue')" == "true" ]]; then
+  echo "PR #${PR_NUMBER} is in the merge queue. The queue's checks still gate the merge."
+  exit 0
+fi
 now_off=""
 [[ -z "$armed_by" ]] || now_off=" ${armed_by} had armed its auto-merge, which is now OFF: arm it again by hand."
 echo "::error::PR #${PR_NUMBER} is not armed by ${BOT_LOGIN}.${now_off} Read the gh error above. The usual causes: 'Allow auto-merge' is off in the settings of ${GH_REPO}, or the App lacks contents, pull requests or workflows write access there."
