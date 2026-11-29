@@ -106,6 +106,7 @@ const run = (
     refuse = null,
     clean = false,
     queue = false,
+    queued = false,
     repo = allowed({ merge: true, squash: true, rebase: true }),
     sender = "owner",
   } = {},
@@ -113,7 +114,7 @@ const run = (
   const dir = mkdtempSync(join(tmpdir(), "merge-bot-arm-"));
   scratched.push(dir);
   const world = {
-    pr: { state, merged: false, auto_merge: autoMerge },
+    pr: { state, merged: false, auto_merge: autoMerge, queued },
     repo,
     permissions: {
       owner: "admin",
@@ -301,4 +302,11 @@ test("a PR the merge queue takes in counts as landing", () => {
   assert.deepEqual(out.merges, [["--auto", "--merge"]]);
   assert.equal(out.pr.auto_merge, null);
   assert.ok(out.res.stdout.includes("is in the merge queue"), output(out));
+});
+
+test("a queue entry from before the run does not count when the arm is refused", () => {
+  const out = run("labeled", { queued: true, refuse: "arm" });
+  assert.equal(out.res.status, 1, output(out));
+  assert.deepEqual(out.merges, [["--auto", "--merge"]]);
+  assert.ok(!out.res.stdout.includes("is in the merge queue"), output(out));
 });
