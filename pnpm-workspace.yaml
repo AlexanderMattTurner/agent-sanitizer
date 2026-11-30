@@ -47,12 +47,21 @@ trustPolicy: no-downgrade
 # soon as it ships one. Drop an entry once `pnpm why <name>` shows every path
 # already above the floor.
 overrides:
-  # GHSA-7p8r-x3mc-p8w7 — host confusion via a backslash. Via @commitlint/cli.
-  fast-uri@>=3.0.0 <3.1.5: "^3.1.5"
-  # GHSA-rgw5-rvv9-x895 — denial of service from unbounded expansion. Via eslint.
-  brace-expansion@>=4.0.0 <5.0.9: "^5.0.9"
-  # GHSA-5p4m-2wfm-xmqj — quadratic CPU use parsing !!omap. Via @commitlint/cli.
-  js-yaml@>=4.0.0 <4.3.1: "^4.3.1"
-  # GHSA-q8mj-m7cp-5q26 — remotely triggerable denial of service in qs.stringify.
+  # GHSA-2883-xcg3-v3hh — merge-key CPU exhaustion. Via @commitlint/cli.
+  js-yaml@>=4.0.0 <4.3.2: "^4.3.2"
+  # fast-uri: authority injection, host confusion, URI scheme spoofing, path
+  # equivalence (patched through 3.1.9). Via @commitlint/cli and @stryker-mutator/core.
+  fast-uri@>=3.0.0 <3.1.9: "^3.1.9"
+  # brace-expansion: recursion DoS and quadratic expansion (patched in 5.0.12). Via eslint.
+  brace-expansion@>=4.0.0 <5.0.12: "^5.0.12"
+  # qs: array-limit bypass, isBuffer DoS, comma stringify (patched in 6.16.1).
   # Via @stryker-mutator/core.
-  qs@>=6.11.1 <=6.15.1: "^6.15.2"
+  qs@>=6.11.1 <6.16.1: "^6.16.1"
+  # source-map-js event-loop DoS. Runtime path: css-tree.
+  source-map-js@<1.2.2: "^1.2.2"
+  # Zod memory exhaustion on oversized input. Via @stryker-mutator/core.
+  zod@>=4.0.0 <4.6.6: "^4.6.6"
+  # minimatch DoS (patched in 11.0.1). Via eslint and @stryker-mutator/core.
+  minimatch@>=10.0.0 <11.0.1: "^11.0.1"
+  # glob AbortSignal bypass. Via @stryker-mutator/tap-runner and c8.
+  glob@>=13.0.0 <13.0.7: "^13.0.7"
