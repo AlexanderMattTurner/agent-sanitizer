@@ -56,7 +56,8 @@ import { CSS_SYNTAX } from "./css-syntax-data.mjs";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "./gfm.mjs";
-import { parseHtmlFragment } from "./html-tree-adapter.mjs";
+import { fragmentTopLevel, parseHtmlFragment } from "./html-tree-adapter.mjs";
+import { inSpans } from "./unicode-properties.mjs";
 import { URL_ATTRIBUTES } from "./url-attributes.mjs";
 import { SKIP, EXIT } from "unist-util-visit";
 import {
@@ -1388,8 +1389,10 @@ const NO_CASCADE = resolveCascade([]);
 // How one element's style hides its text: `"box"` (or an exhausted budget),
 // else the inherited kinds (empty when visible). The box-only hides do not
 // apply to a non-replaced `inlineBox` (`<span style="transform:scale(0)">`).
-/** @param {Cascade} cascade @param {boolean} inlineBox @returns {Set<"box" | InheritedHide>} */
-function styleHides(cascade, inlineBox) {
+// A `rootElement`'s `overflow` is the viewport's, which scrolls or clips the
+// page but never collapses it to the root's own zero height.
+/** @param {Cascade} cascade @param {boolean} inlineBox @param {boolean} [rootElement] @returns {Set<"box" | InheritedHide>} */
+function styleHides(cascade, inlineBox, rootElement = false) {
   const { nodeOf, textOf } = cascade;
   const BOX = new Set(/** @type {const} */ (["box"]));
 
@@ -1415,7 +1418,8 @@ function styleHides(cascade, inlineBox) {
   if (isClipPathHidden(nodeOf("clip-path"))) return BOX;
   if (!inlineBox && isHidingTransform(nodeOf("transform"))) return BOX;
   if (isHidingFilter(nodeOf("filter"))) return BOX;
-  if (!inlineBox && isOverflowHidden(nodeOf, textOf)) return BOX;
+  if (!inlineBox && !rootElement && isOverflowHidden(nodeOf, textOf))
+    return BOX;
 
   /** @type {Set<"box" | InheritedHide>} */
   const hides = new Set();
@@ -1639,6 +1643,8 @@ const ITEM_BLOCKIFYING_DISPLAYS = new Set(
 const REPLACED_ELEMENTS = new Set(["img", "video", "audio", "canvas", "embed"]);
 /** @type {InheritedHide[]} */
 const TEXT_ONLY_HIDES = ["font-size", "color", "text-indent"];
+// The elements whose `overflow` propagates to the viewport.
+const ROOT_ELEMENTS = new Set(["html", "body"]);
 
 /** @type {WeakMap<object, Cascade>} */
 const elementCascades = new WeakMap();
@@ -1805,7 +1811,11 @@ function elementHides(node, parent) {
     return new Set(["box"]);
   const cascade = elementCascade(node);
   if (cascade === NO_CASCADE) return new Set();
-  const hides = styleHides(cascade, isInlineBox(node, parent));
+  const hides = styleHides(
+    cascade,
+    isInlineBox(node, parent),
+    ROOT_ELEMENTS.has(node.tagName),
+  );
   if (REPLACED_ELEMENTS.has(node.tagName))
     for (const kind of TEXT_ONLY_HIDES) hides.delete(kind);
   return hides;
@@ -2149,14 +2159,17 @@ function lastParseCached(parse) {
 const parseFragment = lastParseCached(parseHtmlFragment);
 
 /**
+ * The first element one inline tag's markup parses to. An `<html>`/`<body>`
+ * tag parses to none: the balance walk has no region a page-wide root could
+ * open, so it leaves those tags to the flow branch.
  * @param {string} htmlValue
  * @returns {any}
  */
 function parseHtmlTag(htmlValue) {
-  const tree = parseFragment(htmlValue);
+  const topLevel = fragmentTopLevel(parseFragment(htmlValue));
   /** @type {any} */
   let firstElement = null;
-  walk(tree, "element", (node) => {
+  walk({ type: "root", children: topLevel }, "element", (node) => {
     firstElement = node;
     return EXIT;
   });
@@ -2787,9 +2800,9 @@ function htmlSourceTree(text) {
   if (hasMarkdownCode(text)) return null;
   const tree = parseFragment(text);
   let sawElement = false;
-  // Only ROOT children can hold character data outside an element; everything
-  // deeper is by construction inside one.
-  for (const node of tree.children) {
+  // Only TOP-LEVEL nodes can hold character data outside an element;
+  // everything deeper is by construction inside one.
+  for (const node of fragmentTopLevel(tree)) {
     if (node.type === "element") sawElement = true;
     // Comments and the doctype are markup, not character data.
     else if (node.type === "text" && node.value.trim() !== "") return null;
@@ -3777,6 +3790,38 @@ const OFF_ORIGIN_REASON = {
 // `<!`, `<?` and `</` inside a comment would hide the rest of its text.
 const COMMENT_INTERIOR_OPENER_RE = /<(?=[!?/])/g;
 
+// Elements whose text is source a browser never shows as prose; a `<style>`'s
+// URLs are read as CSS by {@link elementUrls}.
+const UNRENDERED_TEXT_PARENTS = new Set(["script", "style"]);
+
+// Runs of the whitespace HTML collapses to one space when it renders text.
+const HTML_WHITESPACE_RUN = /[\t\n\f\r ]+/g;
+
+// The URLs in the prose of one HTML text node: what remark finds in it read as
+// a rendered line, so a URL there is found exactly as it is in markdown prose.
+// None is fetched: markup in raw HTML's text is shown, not rendered.
+/** @param {string} value @returns {CollectedUrl[]} */
+function textUrls(value) {
+  if (!needsUrlScan(value)) return [];
+  const line = value.replace(HTML_WHITESPACE_RUN, " ").trim();
+  /** @type {CollectedUrl[]} */
+  const urls = [];
+  walk(mdParser.parse(line), null, (/** @type {any} */ node) => {
+    if (
+      node.type === "link" ||
+      node.type === "image" ||
+      node.type === "definition"
+    )
+      urls.push({
+        url: node.url,
+        isImage: false,
+        autoFetched: false,
+        context: "resource",
+      });
+  });
+  return urls;
+}
+
 // The URLs of one document, and the text of every HTML comment in it.
 /** @param {string} text @param {(text: string) => any} parseMd @param {(text: string) => any} parseHtml @returns {{ urls: CollectedUrl[], comments: string[] }} */
 function documentUrls(text, parseMd, parseHtml) {
@@ -3785,7 +3830,14 @@ function documentUrls(text, parseMd, parseHtml) {
   // Remark AST handles markdown links/images/definitions (balanced parens,
   // reference links, GFM autolink literals) correctly, unlike a hand-rolled
   // regex.
-  walk(parseMd(text), null, (node) => {
+  /** @type {Array<[number, number]>} every flow html block's first and last offset, in source order */
+  const rawHtmlSpans = [];
+  walk(parseMd(text), null, (node, _index, parent) => {
+    if (node.type === "html" && FLOW_HTML_PARENTS.has(parent.type))
+      rawHtmlSpans.push([
+        node.position.start.offset,
+        node.position.end.offset - 1,
+      ]);
     if (
       node.type !== "link" &&
       node.type !== "image" &&
@@ -3816,7 +3868,13 @@ function documentUrls(text, parseMd, parseHtml) {
       )
         inert.add(node);
       if (node.type === "comment") comments.push(node.value);
-      else if (node.type === "element")
+      else if (node.type === "text") {
+        if (
+          !UNRENDERED_TEXT_PARENTS.has(parent.tagName) &&
+          inSpans(rawHtmlSpans, node.position.start.offset)
+        )
+          urls.push(...textUrls(node.value));
+      } else if (node.type === "element")
         for (const url of elementUrls(node))
           urls.push(
             inert.has(node)

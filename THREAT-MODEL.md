@@ -116,6 +116,10 @@ the rendered page cannot see:
 - elements hidden by attribute: `hidden` (`aria-hidden="true"` is **not**
   spliced — it removes an element only from the accessibility tree; a sighted
   human still sees it on the rendered page)
+- a hidden `<html>` or `<body>`: their attributes are read as a browser applies
+  them, from every such tag wherever it sits, and everything the page shows is
+  inside them. Their `overflow` is the viewport's, so `height:0;overflow:hidden`
+  there hides nothing
 
 Spliced ranges are replaced with a placeholder; **every byte outside a spliced
 range is preserved verbatim** (no re-serialization). Unclosed hidden markup
@@ -161,7 +165,9 @@ exfil-shaped URLs.
 
 ## Layer 3—exfil URLs (detection only)
 
-Report—never rewrite—URLs in markdown links/images/definitions, every HTML/SVG
+Report—never rewrite—URLs in markdown links/images/definitions, bare URLs in
+prose (GFM autolink literals, also in the text of a raw HTML block such as a
+`<div>`), every HTML/SVG
 URL attribute in `src/url-attributes.mjs` (`src`, `href`, `xlink:href`,
 `srcset`/`imagesrcset`, `ping`, `poster`, `object data`, form
 `action`/`formaction`, `meta refresh`, …), CSS `url()` in `style` attributes and
