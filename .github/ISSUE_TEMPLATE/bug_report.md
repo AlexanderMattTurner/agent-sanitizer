@@ -6,9 +6,6 @@ labels: bug
 assignees: ""
 ---
 
-> **Security vulnerability?** Do **not** file it here—report it privately per
-> [SECURITY.md](../../SECURITY.md).
-
 ## What happened
 
 A clear description of the bug.
