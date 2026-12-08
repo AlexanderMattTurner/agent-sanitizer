@@ -250,8 +250,7 @@
     "LICENSE",
     "LICENSE-THIRD-PARTY",
     "README.md",
-    "THREAT-MODEL.md",
-    "SECURITY.md"
+    "THREAT-MODEL.md"
   ],
   "dependencies": {
     "css-tree": "^3.2.1",
