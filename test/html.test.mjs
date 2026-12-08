@@ -3276,3 +3276,97 @@ describe("an HTML template's content is scanned, and the template reported", () 
       null,
     ));
 });
+
+describe("the page's html and body elements are judged like any element", () => {
+  // [label, input, the text Layer 2 returns]. The fragment parse ignores both
+  // tags, so these read the attributes a browser applies to the page's root.
+  const SPLICED = [
+    [
+      "a hidden body",
+      '<body style="display:none">secret</body>',
+      hid('<body style="display:none">secret</body>'),
+    ],
+    [
+      "a hidden html element",
+      '<html style="display:none"><body>secret</body></html>',
+      hid('<html style="display:none"><body>secret</body></html>'),
+    ],
+    [
+      "a body with the hidden attribute",
+      "<body hidden><p>secret</p></body>",
+      hid("<body hidden><p>secret</p></body>"),
+    ],
+    [
+      "a full document's body",
+      '<!doctype html><html><head><title>t</title></head><body style="opacity:0"><p>secret</p></body></html>',
+      hid(
+        '<!doctype html><html><head><title>t</title></head><body style="opacity:0"><p>secret</p></body></html>',
+      ),
+    ],
+    // A browser puts text after `</body>` back in the body.
+    [
+      "text after the hidden body closes",
+      '<body style="display:none"></body>trailing secret',
+      hid('<body style="display:none"></body>trailing secret'),
+    ],
+    [
+      "a hide a later body tag adds",
+      '<p>a</p><body style="display:none"><p>b</p>',
+      hid('<p>a</p><body style="display:none"><p>b</p>'),
+    ],
+    // A frameset page has no body: the html element holds the fragment.
+    [
+      "a hidden frameset page",
+      "<html hidden><frameset></frameset></html>",
+      hid("<html hidden><frameset></frameset></html>"),
+    ],
+    [
+      "an inherited hide a descendant overrides",
+      '<body style="visibility:hidden"><p style="visibility:visible">shown</p><p>secret</p></body>',
+      `<body style="visibility:hidden"><p style="visibility:visible">shown</p>${hid("<p>secret</p>")}</body>`,
+    ],
+    [
+      "same-color text a descendant overrides",
+      '<body style="color:#fff;background:#fff"><p>secret</p><p style="color:#000">shown</p></body>',
+      `<body style="color:#fff;background:#fff">${hid("<p>secret</p>")}<p style="color:#000">shown</p></body>`,
+    ],
+    [
+      "a hidden element inside a body with benign attributes",
+      '<html lang="en"><body class="page"><div hidden>secret</div><p>ok</p></body></html>',
+      `<html lang="en"><body class="page">${hid("<div hidden>secret</div>")}<p>ok</p></body></html>`,
+    ],
+  ];
+  for (const [label, input, expected] of SPLICED)
+    it(label, () => assert.equal(applyHtml(input), expected));
+
+  // A root's `overflow` scrolls or clips the viewport, never its own zero box;
+  // a tag a comment or script holds is no tag; benign attributes hide nothing;
+  // a lone inline tag in prose opens no page-wide region.
+  const UNCHANGED = [
+    '<body style="height:0;overflow:hidden"><p>page</p></body>',
+    '<html style="max-height:0;overflow:hidden"><body><p>page</p></body></html>',
+    '<body class="x" onload="init()"><p>page</p></body>',
+    "<html ><frameset></frameset></html>",
+    '<html lang="en" dir="ltr"><head><title>t</title></head><body><p>page</p></body></html>',
+    '<script>var s = "<body hidden>";</script><p>visible</p>',
+    'Leading prose <body style="display:none"> and more prose',
+  ];
+  for (const input of UNCHANGED)
+    it(`leaves alone: ${input}`, () => assert.equal(applyHtml(input), input));
+
+  it("splices only the markdown flow block a hidden body sits in", () =>
+    assert.equal(
+      applyHtml('# Title\n\n<body style="display:none">\nsecret\n</body>\n'),
+      `# Title\n\n${hid('<body style="display:none">\nsecret\n</body>')}\n`,
+    ));
+
+  it("is reported through sanitize", async () =>
+    assert.deepEqual(
+      (
+        await sanitize('<body style="display:none">secret</body>', {
+          html: true,
+        })
+      ).found,
+      ["hidden-html"],
+    ));
+});
