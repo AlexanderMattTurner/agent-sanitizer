@@ -8,6 +8,18 @@ adhere to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## [2.71.8] - 2026-12-08
+
+### Removed
+
+- SECURITY.md has been removed from the repository and npm tarball.
+- Documentation for plugins, Python support, and contributing guidelines have been significantly reduced.
+- Solicitation of vulnerability reports has been removed.
+
+### Changed
+
+- README and threat model documentation have been streamlined to focus on essential information.
+
 ## [2.71.7] - 2026-12-08
 
 ### Fixed
