@@ -4,8 +4,8 @@
 # verified against this file before it is installed.
 # repository=AlexanderMattTurner/agent-sanitizer
 # bun=1.3.11
-# bundle=c2d637ed72f5379122bc205727019176989c3ad86583e6caffcee0bf173f6230
-35eb212971b102d05747df13fbbc8ee90b5affed32606106de940d429c4f2567  agent-sanitizer-hooks-darwin-arm64
-633e7edfe7a2c1ce2fabd1a1d42a5d2dac2527660a8ff8d301ef1105be2b52c4  agent-sanitizer-hooks-darwin-x64
-4ac10326beb5e7209208a5d1c0b2c71e0652fcfc332eb8b41766c8719b8e3d7b  agent-sanitizer-hooks-linux-arm64
-ca16210e2fad804327dd2493bde60de94d8250544d7a8d659f42b3b3e9846b5d  agent-sanitizer-hooks-linux-x64
+# bundle=92749490bc90a65b806f2e8722c1015db864effe3d27817996fdbf2d8734d0f8
+e39e8ada902de671882450e7ded0ac7a0a58d6d56f0e374d42e00615381e9c8d  agent-sanitizer-hooks-darwin-arm64
+6605a24f12f8873745d7ff51400db6c64b0ba4bed343a394b2128cb2282397e2  agent-sanitizer-hooks-darwin-x64
+7405349d6d2172b2fcc622c0c0890ba4475f37696b3fa9918905fba0d8370afb  agent-sanitizer-hooks-linux-arm64
+1e122da32a7a50706c737279fb0828ee72a0f116823457303ccea5891153d2e0  agent-sanitizer-hooks-linux-x64

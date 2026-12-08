@@ -8232,7 +8232,7 @@ function createParser(config) {
     getLocation: (offset) => locationMap.getLocation(offset, filename),
     getRangeLocation: (start, end) => locationMap.getLocationRange(start, end, filename)
   });
-  const parse55 = function(source_, options) {
+  const parse56 = function(source_, options) {
     source = source_;
     options = options || {};
     parser.setSource(source, tokenize);
@@ -8277,7 +8277,7 @@ function createParser(config) {
     }
     return ast;
   };
-  return Object.assign(parse55, {
+  return Object.assign(parse56, {
     SyntaxError: SyntaxError2,
     config: parser.config
   });
@@ -8594,11 +8594,11 @@ var init_font_face = __esm({
 });
 
 // node_modules/.pnpm/css-tree@3.2.1/node_modules/css-tree/lib/syntax/atrule/import.js
-function parseWithFallback(parse55, fallback) {
+function parseWithFallback(parse56, fallback) {
   return this.parseWithFallback(
     () => {
       try {
-        return parse55.call(this);
+        return parse56.call(this);
       } finally {
         this.skipSC();
         if (this.lookupNonWSType(0) !== RightParenthesis) {
@@ -37950,6 +37950,9 @@ var init_serializer = __esm({
 });
 
 // node_modules/.pnpm/parse5@7.3.0/node_modules/parse5/dist/index.js
+function parse53(html4, options) {
+  return Parser.parse(html4, options);
+}
 function parseFragment(fragmentContext, html4, options) {
   if (typeof fragmentContext === "string") {
     options = html4;
@@ -39314,7 +39317,7 @@ var init_property_information = __esm({
 });
 
 // node_modules/.pnpm/comma-separated-tokens@2.0.3/node_modules/comma-separated-tokens/index.js
-function parse53(value) {
+function parse54(value) {
   const tokens = [];
   const input = String(value || "");
   let index2 = input.indexOf(",");
@@ -39390,7 +39393,7 @@ var init_hast_util_parse_selector = __esm({
 });
 
 // node_modules/.pnpm/space-separated-tokens@2.0.2/node_modules/space-separated-tokens/index.js
-function parse54(value) {
+function parse55(value) {
   const input = String(value || "").trim();
   return input ? input.split(/[ \t\n\r\f]+/g) : [];
 }
@@ -39476,11 +39479,11 @@ function addProperty(schema, properties2, key, value) {
     result = value;
   } else if (typeof value === "string") {
     if (info.spaceSeparated) {
-      result = parse54(value);
+      result = parse55(value);
     } else if (info.commaSeparated) {
-      result = parse53(value);
+      result = parse54(value);
     } else if (info.commaOrSpaceSeparated) {
-      result = parse54(parse53(value).join(" "));
+      result = parse55(parse54(value).join(" "));
     } else {
       result = parsePrimitive(info, info.property, value);
     }
@@ -39967,7 +39970,40 @@ function parseHtmlFragment(html4) {
     treeAdapter: adapter
   });
   settle();
-  return fromParse5Bounded(fragment, new VFile(html4));
+  const tree = fromParse5Bounded(fragment, new VFile(html4));
+  const roots = rootElements(html4);
+  if (roots) wrapInRootElements(tree, roots);
+  return tree;
+}
+function rootElements(html4) {
+  if (!ROOT_TAG_WITH_ATTRIBUTES.test(html4)) return null;
+  const document3 = parse53(html4, {
+    onParseError: null,
+    scriptingEnabled: false
+  });
+  const htmlElement = document3.childNodes.find(
+    (node2) => node2.nodeName === "html"
+  );
+  const body = htmlElement.childNodes.find(
+    (node2) => node2.nodeName === "body"
+  );
+  if (htmlElement.attrs.length === 0 && (body?.attrs.length ?? 0) === 0)
+    return null;
+  const attributesOnly = (element2) => fromParse5({ ...element2, childNodes: [], sourceCodeLocation: void 0 });
+  const root2 = attributesOnly(htmlElement);
+  if (body) root2.children = [attributesOnly(body)];
+  return root2;
+}
+function wrapInRootElements(tree, root2) {
+  const container = root2.children[0] ?? root2;
+  container.children = tree.children;
+  root2.position = tree.position;
+  container.position = tree.position;
+  tree.children = [root2];
+  fragmentContainers.set(tree, container);
+}
+function fragmentTopLevel(tree) {
+  return (fragmentContainers.get(tree) ?? tree).children;
 }
 function fromParse5Bounded(tree, file, chunkDepth = CONVERT_DEPTH) {
   const cuts = [];
@@ -40031,13 +40067,15 @@ function parse5Location(position3) {
     endOffset: end.offset
   };
 }
-var CONVERT_DEPTH, MAX_HTML_DEPTH, CONVERTS_AS_TEMPLATE, TEMPLATE_MASK;
+var ROOT_TAG_WITH_ATTRIBUTES, fragmentContainers, CONVERT_DEPTH, MAX_HTML_DEPTH, CONVERTS_AS_TEMPLATE, TEMPLATE_MASK;
 var init_html_tree_adapter = __esm({
   "src/html-tree-adapter.mjs"() {
     "use strict";
     init_dist();
     init_hast_util_from_parse5();
     init_vfile();
+    ROOT_TAG_WITH_ATTRIBUTES = /<(?:html|body)[\t\n\f\r /]/i;
+    fragmentContainers = /* @__PURE__ */ new WeakMap();
     CONVERT_DEPTH = 128;
     MAX_HTML_DEPTH = 4096;
     CONVERTS_AS_TEMPLATE = /^template(?:[#.]|$)/i;
@@ -51218,7 +51256,7 @@ function resolveCascade(declarations) {
   };
   return cascade;
 }
-function styleHides(cascade, inlineBox) {
+function styleHides(cascade, inlineBox, rootElement = false) {
   const { nodeOf, textOf } = cascade;
   const BOX = /* @__PURE__ */ new Set(
     /** @type {const} */
@@ -51238,7 +51276,8 @@ function styleHides(cascade, inlineBox) {
   if (isClipPathHidden(nodeOf("clip-path"))) return BOX;
   if (!inlineBox && isHidingTransform(nodeOf("transform"))) return BOX;
   if (isHidingFilter(nodeOf("filter"))) return BOX;
-  if (!inlineBox && isOverflowHidden(nodeOf, textOf)) return BOX;
+  if (!inlineBox && !rootElement && isOverflowHidden(nodeOf, textOf))
+    return BOX;
   const hides = /* @__PURE__ */ new Set();
   if (textOf("visibility") === "hidden" || textOf("visibility") === "collapse")
     hides.add("visibility");
@@ -51356,7 +51395,11 @@ function elementHides(node2, parent) {
     return /* @__PURE__ */ new Set(["box"]);
   const cascade = elementCascade(node2);
   if (cascade === NO_CASCADE) return /* @__PURE__ */ new Set();
-  const hides = styleHides(cascade, isInlineBox(node2, parent));
+  const hides = styleHides(
+    cascade,
+    isInlineBox(node2, parent),
+    ROOT_ELEMENTS.has(node2.tagName)
+  );
   if (REPLACED_ELEMENTS.has(node2.tagName))
     for (const kind2 of TEXT_ONLY_HIDES) hides.delete(kind2);
   return hides;
@@ -51545,21 +51588,21 @@ function walk2(tree, test, visitor, treeParent = void 0) {
     }
   }
 }
-function lastParseCached(parse55) {
+function lastParseCached(parse56) {
   let cachedText = null;
   let cachedTree = null;
   return (text6) => {
     if (cachedText === text6) return cachedTree;
-    const tree = parse55(text6);
+    const tree = parse56(text6);
     cachedText = text6;
     cachedTree = tree;
     return tree;
   };
 }
 function parseHtmlTag(htmlValue) {
-  const tree = parseFragment2(htmlValue);
+  const topLevel = fragmentTopLevel(parseFragment2(htmlValue));
   let firstElement = null;
-  walk2(tree, "element", (node2) => {
+  walk2({ type: "root", children: topLevel }, "element", (node2) => {
     firstElement = node2;
     return EXIT;
   });
@@ -51831,7 +51874,7 @@ function htmlSourceTree(text6) {
   if (hasMarkdownCode(text6)) return null;
   const tree = parseFragment2(text6);
   let sawElement = false;
-  for (const node2 of tree.children) {
+  for (const node2 of fragmentTopLevel(tree)) {
     if (node2.type === "element") sawElement = true;
     else if (node2.type === "text" && node2.value.trim() !== "") return null;
   }
@@ -52179,9 +52222,30 @@ function elementUrls(node2) {
   }
   return urls;
 }
+function textUrls(value) {
+  if (!needsUrlScan(value)) return [];
+  const line = value.replace(HTML_WHITESPACE_RUN, " ").trim();
+  const urls = [];
+  walk2(mdParser.parse(line), null, (node2) => {
+    if (node2.type === "link" || node2.type === "image" || node2.type === "definition")
+      urls.push({
+        url: node2.url,
+        isImage: false,
+        autoFetched: false,
+        context: "resource"
+      });
+  });
+  return urls;
+}
 function documentUrls(text6, parseMd, parseHtml) {
   const urls = [];
-  walk2(parseMd(text6), null, (node2) => {
+  const rawHtmlSpans = [];
+  walk2(parseMd(text6), null, (node2, _index, parent) => {
+    if (node2.type === "html" && FLOW_HTML_PARENTS.has(parent.type))
+      rawHtmlSpans.push([
+        node2.position.start.offset,
+        node2.position.end.offset - 1
+      ]);
     if (node2.type !== "link" && node2.type !== "image" && node2.type !== "definition")
       return;
     urls.push({
@@ -52202,7 +52266,10 @@ function documentUrls(text6, parseMd, parseHtml) {
       if (inert.has(parent) || parent?.content === node2 && isInertTemplate(parent))
         inert.add(node2);
       if (node2.type === "comment") comments.push(node2.value);
-      else if (node2.type === "element")
+      else if (node2.type === "text") {
+        if (!UNRENDERED_TEXT_PARENTS.has(parent.tagName) && inSpans(rawHtmlSpans, node2.position.start.offset))
+          urls.push(...textUrls(node2.value));
+      } else if (node2.type === "element")
         for (const url of elementUrls(node2))
           urls.push(
             inert.has(node2) ? { ...url, autoFetched: false, context: "resource" } : url
@@ -52282,7 +52349,7 @@ function detectConfusableHosts(text6) {
     }
   );
 }
-var NEAR_ZERO_EPSILON, OFFSCREEN_ABSOLUTE_THRESHOLD, OFFSCREEN_VIEWPORT_THRESHOLD, ABSOLUTE_UNITS, VIEWPORT_UNITS, ANGLE_UNITS, NAMED_COLORS, BLOCK_AXIS_EXTENT_PROPS, INLINE_AXIS_EXTENT_PROPS, BORDER_SHORTHANDS, BORDER_WIDTH_KEYWORDS, FONT_SIZE_UNITS, CSS_PROPERTY_IDENT_RE, LEXER_TOKEN_LIMIT, VALIDATION_BUDGET, cssLexer, RESETTING_SHORTHANDS, NO_CASCADE, INHERITED_COLOR_KEYWORDS, REPORTED_TAGS, VOID_ELEMENTS2, FOREIGN_ELEMENTS, RAW_TEXT_END_TAGS, INHERITING_KEYWORDS, INLINE_ELEMENTS, INLINE_DISPLAYS, BLOCKIFYING_VALUES, ITEM_BLOCKIFYING_DISPLAYS, REPLACED_ELEMENTS, TEXT_ONLY_HIDES, elementCascades, parents, contentOwners, SHADOW_HOST_TAGS, RESERVED_CUSTOM_ELEMENT_NAMES, PARENT_RELATIVE_FONT_UNITS, PARENT_RELATIVE_FONT_KEYWORDS, MATH_FUNCTIONS, parseFragment2, HIDDEN_PLACEHOLDER, COMMENT_PLACEHOLDER, mdParser, parseMarkdown, MARKDOWN_CODE_HINT, BOGUS_COMMENT_OPEN_RE, MARKUP_OPENER_RE, PHRASING_ROOTS, FLOW_HTML_PARENTS, MAX_SPLICE_ROUNDS, EXFIL_INDICATORS, KEYWORD_PARAM_NAME_RE, LONG_QUERY_THRESHOLD, ACTIVE_DATA_TYPES, DATA_URI_LENGTH_THRESHOLD, SCRIPT_SCHEMES, RELATIVE_URL_BASE, BENIGN_BLOB_PARAM_RE, BENIGN_SHORT_PARAM_RE, BENIGN_SHORT_VALUE_MAX_LEN, BENIGN_SHORT_TOTAL_MAX_LEN, PUBLIC_KEY_ID_PARAM_RE, BLOB_VALUE_MIN_LEN, OPAQUE_TOKEN_RE, VALUE_HAS_DIGIT_RE, BLOB_VALUE_B64_RE, HEX_ONLY_RE, HEX_BLOB_MIN_LEN, DIGEST_HEX_LENGTHS, BLOB_VALUE_B64URL_RE, PATH_BLOB_RE, DIGEST_MAX_LEN, BLOB_SEPARATOR_RE, BLOB_RUN_SPLIT_RE, FLOAT_RE, SRCSET_URL_RE, SRCSET_DESCRIPTORS_RE, STRING_URL_FUNCTIONS, GRAMMAR_READERS, OFF_ORIGIN_REASON, COMMENT_INTERIOR_OPENER_RE;
+var NEAR_ZERO_EPSILON, OFFSCREEN_ABSOLUTE_THRESHOLD, OFFSCREEN_VIEWPORT_THRESHOLD, ABSOLUTE_UNITS, VIEWPORT_UNITS, ANGLE_UNITS, NAMED_COLORS, BLOCK_AXIS_EXTENT_PROPS, INLINE_AXIS_EXTENT_PROPS, BORDER_SHORTHANDS, BORDER_WIDTH_KEYWORDS, FONT_SIZE_UNITS, CSS_PROPERTY_IDENT_RE, LEXER_TOKEN_LIMIT, VALIDATION_BUDGET, cssLexer, RESETTING_SHORTHANDS, NO_CASCADE, INHERITED_COLOR_KEYWORDS, REPORTED_TAGS, VOID_ELEMENTS2, FOREIGN_ELEMENTS, RAW_TEXT_END_TAGS, INHERITING_KEYWORDS, INLINE_ELEMENTS, INLINE_DISPLAYS, BLOCKIFYING_VALUES, ITEM_BLOCKIFYING_DISPLAYS, REPLACED_ELEMENTS, TEXT_ONLY_HIDES, ROOT_ELEMENTS, elementCascades, parents, contentOwners, SHADOW_HOST_TAGS, RESERVED_CUSTOM_ELEMENT_NAMES, PARENT_RELATIVE_FONT_UNITS, PARENT_RELATIVE_FONT_KEYWORDS, MATH_FUNCTIONS, parseFragment2, HIDDEN_PLACEHOLDER, COMMENT_PLACEHOLDER, mdParser, parseMarkdown, MARKDOWN_CODE_HINT, BOGUS_COMMENT_OPEN_RE, MARKUP_OPENER_RE, PHRASING_ROOTS, FLOW_HTML_PARENTS, MAX_SPLICE_ROUNDS, EXFIL_INDICATORS, KEYWORD_PARAM_NAME_RE, LONG_QUERY_THRESHOLD, ACTIVE_DATA_TYPES, DATA_URI_LENGTH_THRESHOLD, SCRIPT_SCHEMES, RELATIVE_URL_BASE, BENIGN_BLOB_PARAM_RE, BENIGN_SHORT_PARAM_RE, BENIGN_SHORT_VALUE_MAX_LEN, BENIGN_SHORT_TOTAL_MAX_LEN, PUBLIC_KEY_ID_PARAM_RE, BLOB_VALUE_MIN_LEN, OPAQUE_TOKEN_RE, VALUE_HAS_DIGIT_RE, BLOB_VALUE_B64_RE, HEX_ONLY_RE, HEX_BLOB_MIN_LEN, DIGEST_HEX_LENGTHS, BLOB_VALUE_B64URL_RE, PATH_BLOB_RE, DIGEST_MAX_LEN, BLOB_SEPARATOR_RE, BLOB_RUN_SPLIT_RE, FLOAT_RE, SRCSET_URL_RE, SRCSET_DESCRIPTORS_RE, STRING_URL_FUNCTIONS, GRAMMAR_READERS, OFF_ORIGIN_REASON, COMMENT_INTERIOR_OPENER_RE, UNRENDERED_TEXT_PARENTS, HTML_WHITESPACE_RUN;
 var init_html4 = __esm({
   "src/html.mjs"() {
     "use strict";
@@ -52297,6 +52364,7 @@ var init_html4 = __esm({
     init_remark_parse();
     init_gfm();
     init_html_tree_adapter();
+    init_unicode_properties();
     init_url_attributes();
     init_unist_util_visit();
     init_gates();
@@ -52601,6 +52669,7 @@ var init_html4 = __esm({
     );
     REPLACED_ELEMENTS = /* @__PURE__ */ new Set(["img", "video", "audio", "canvas", "embed"]);
     TEXT_ONLY_HIDES = ["font-size", "color", "text-indent"];
+    ROOT_ELEMENTS = /* @__PURE__ */ new Set(["html", "body"]);
     elementCascades = /* @__PURE__ */ new WeakMap();
     parents = /* @__PURE__ */ new WeakMap();
     contentOwners = /* @__PURE__ */ new WeakMap();
@@ -52703,6 +52772,8 @@ var init_html4 = __esm({
       refresh: "off-origin meta-refresh redirect"
     };
     COMMENT_INTERIOR_OPENER_RE = /<(?=[!?/])/g;
+    UNRENDERED_TEXT_PARENTS = /* @__PURE__ */ new Set(["script", "style"]);
+    HTML_WHITESPACE_RUN = /[\t\n\f\r ]+/g;
   }
 });
 

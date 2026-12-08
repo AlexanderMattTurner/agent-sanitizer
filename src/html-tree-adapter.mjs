@@ -16,6 +16,7 @@
  */
 import {
   defaultTreeAdapter,
+  parse as parse5Parse,
   parseFragment as parse5ParseFragment,
 } from "parse5";
 import { fromParse5 } from "hast-util-from-parse5";
@@ -127,6 +128,10 @@ export function createTreeAdapter() {
  * forward. The settings are that path's own: positions on, parse errors ignored
  * (this package reports on the tree, never on the tokenizer's complaints), and
  * scripting off, so `noscript` content parses as markup.
+ *
+ * When the page gives its `html` or `body` element an attribute, the fragment's
+ * children come back inside those two elements (see {@link rootElements}), so
+ * a hiding style or URL on them is read like any other element's.
  * @param {string} html
  * @returns {any}
  */
@@ -139,7 +144,81 @@ export function parseHtmlFragment(html) {
     treeAdapter: adapter,
   });
   settle();
-  return fromParse5Bounded(fragment, new VFile(html));
+  const tree = fromParse5Bounded(fragment, new VFile(html));
+  const roots = rootElements(html);
+  if (roots) wrapInRootElements(tree, roots);
+  return tree;
+}
+
+// A start tag that can give the root `html` or `body` element an attribute:
+// the name, then the whitespace or `/` that must precede one. A bare `<body>`
+// gives it none.
+const ROOT_TAG_WITH_ATTRIBUTES = /<(?:html|body)[\t\n\f\r /]/i;
+
+/**
+ * The page's `html` element as hast with its `body` as its one child,
+ * attributes only, when either carries one; else null.
+ *
+ * A fragment parse ignores both tags, so their attributes (a hiding `style`, a
+ * `background` URL) are in no tree a scan reads. A document parse applies them
+ * as a browser does: every `<html>`/`<body>` tag, wherever it sits, adds the
+ * attributes its element lacks. A `<frameset>` page has no body, and the
+ * `html` element stands alone.
+ * @param {string} html
+ * @returns {any}
+ */
+function rootElements(html) {
+  if (!ROOT_TAG_WITH_ATTRIBUTES.test(html)) return null;
+  const document = parse5Parse(html, {
+    onParseError: null,
+    scriptingEnabled: false,
+  });
+  /** @type {any} */
+  const htmlElement = document.childNodes.find(
+    (node) => node.nodeName === "html",
+  );
+  /** @type {any} */
+  const body = htmlElement.childNodes.find(
+    (/** @type {any} */ node) => node.nodeName === "body",
+  );
+  if (htmlElement.attrs.length === 0 && (body?.attrs.length ?? 0) === 0)
+    return null;
+  /** @param {any} element @returns {any} */
+  const attributesOnly = (element) =>
+    fromParse5({ ...element, childNodes: [], sourceCodeLocation: undefined });
+  const root = attributesOnly(htmlElement);
+  if (body) root.children = [attributesOnly(body)];
+  return root;
+}
+
+/**
+ * Move `tree`'s children into the innermost of `root`'s chain (its body, when
+ * it has one), the element a browser renders them in, and `root` into `tree`.
+ * Both elements span the whole input: everything a page shows is in its body,
+ * wherever its markup sits in the source.
+ * @param {any} tree
+ * @param {any} root
+ */
+function wrapInRootElements(tree, root) {
+  const container = root.children[0] ?? root;
+  container.children = tree.children;
+  root.position = tree.position;
+  container.position = tree.position;
+  tree.children = [root];
+  fragmentContainers.set(tree, container);
+}
+
+/** @type {WeakMap<any, any>} each wrapped tree's innermost root element */
+const fragmentContainers = new WeakMap();
+
+/**
+ * The nodes the fragment parse put at the top level of `tree`, a
+ * {@link parseHtmlFragment} result: inside the root elements it was wrapped in.
+ * @param {any} tree
+ * @returns {any[]}
+ */
+export function fragmentTopLevel(tree) {
+  return (fragmentContainers.get(tree) ?? tree).children;
 }
 
 /**
