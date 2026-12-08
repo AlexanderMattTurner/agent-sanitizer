@@ -8,6 +8,12 @@ adhere to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## [2.71.7] - 2026-12-08
+
+### Fixed
+- HTML fragments now correctly read html/body attributes that would otherwise be dropped during fragment parsing.
+- URLs in raw HTML block text are now properly extracted.
+
 ## [2.71.6] - 2026-11-29
 
 ### Fixed
