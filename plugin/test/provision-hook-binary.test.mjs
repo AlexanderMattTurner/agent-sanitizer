@@ -125,10 +125,19 @@ function provisionPath(
       shell: true,
       encoding: "utf8",
     }).stdout.trim();
-    if (found && !omit.includes(cmd))
-      writeFileSync(join(dir, cmd), `#!/bin/sh\nexec ${found} "$@"\n`, {
-        mode: 0o755,
-      });
+    if (!found || omit.includes(cmd)) continue;
+    // A utility runs under the PATH it was found on: a host wrapper (a
+    // version-manager shim, a session's rm guard) execs "the next one on
+    // PATH", which under the curated PATH is this forwarder again, forever.
+    // The shells keep the curated PATH: the script under test runs in them.
+    const hostPath = INTERPRETERS.has(cmd)
+      ? ""
+      : `PATH=${shellQuote(process.env.PATH)} `;
+    writeFileSync(
+      join(dir, cmd),
+      `#!/bin/sh\n${hostPath}exec ${shellQuote(found)} "$@"\n`,
+      { mode: 0o755 },
+    );
   }
   writeFileSync(
     join(dir, "uname"),
@@ -147,6 +156,14 @@ function provisionPath(
       { mode: 0o755 },
     );
   return { path: dir, curlLog };
+}
+
+// The commands the provisioner runs IN, as opposed to the utilities it calls.
+const INTERPRETERS = new Set(["bash", "sh"]);
+
+/** `value` as one single-quoted POSIX shell word. @param {string} value */
+function shellQuote(value) {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 /** Run the staged provisioner with a hermetic environment. */
