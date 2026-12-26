@@ -48,11 +48,21 @@ trustPolicy: no-downgrade
 # already above the floor.
 overrides:
   # GHSA-7p8r-x3mc-p8w7 — host confusion via a backslash. Via @commitlint/cli.
-  fast-uri@>=3.0.0 <3.1.5: "^3.1.5"
+  fast-uri@>=3.0.0 <3.1.7: "^3.1.7"
   # GHSA-rgw5-rvv9-x895 — denial of service from unbounded expansion. Via eslint.
-  brace-expansion@>=4.0.0 <5.0.9: "^5.0.9"
+  brace-expansion@>=4.0.0 <5.0.12: "^5.0.12"
   # GHSA-5p4m-2wfm-xmqj — quadratic CPU use parsing !!omap. Via @commitlint/cli.
-  js-yaml@>=4.0.0 <4.3.1: "^4.3.1"
+  js-yaml@>=4.0.0 <4.3.2: "^4.3.2"
   # GHSA-q8mj-m7cp-5q26 — remotely triggerable denial of service in qs.stringify.
   # Via @stryker-mutator/core.
-  qs@>=6.11.1 <=6.15.1: "^6.15.2"
+  qs@>=6.11.1 <6.16.0: "^6.16.0"
+  # GHSA-ghv9-86vm-4v8m — command injection on Windows when spawning batch
+  # files. Via eslint and @stryker-mutator/core.
+  cross-spawn@>=7.0.0 <7.1.1: "^7.1.1"
+  # Transitive dev dependencies; each floor is the advisory's patched version.
+  # source-map-js via css-tree, zod via @stryker-mutator/core, es-toolkit via
+  # @commitlint/cli, semver via @stryker-mutator/instrumenter.
+  source-map-js@>=1.0.0 <1.2.2: "^1.2.2"
+  zod@<4.6.6: "^4.6.6"
+  es-toolkit@>=1.26.0 <1.53.1: "^1.53.1"
+  semver@>=7.0.0 <7.8.6: "^7.8.6"
