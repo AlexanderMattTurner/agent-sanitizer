@@ -48,11 +48,26 @@ trustPolicy: no-downgrade
 # already above the floor.
 overrides:
   # GHSA-7p8r-x3mc-p8w7 — host confusion via a backslash. Via @commitlint/cli.
-  fast-uri@>=3.0.0 <3.1.5: "^3.1.5"
   # GHSA-rgw5-rvv9-x895 — denial of service from unbounded expansion. Via eslint.
-  brace-expansion@>=4.0.0 <5.0.9: "^5.0.9"
   # GHSA-5p4m-2wfm-xmqj — quadratic CPU use parsing !!omap. Via @commitlint/cli.
-  js-yaml@>=4.0.0 <4.3.1: "^4.3.1"
   # GHSA-q8mj-m7cp-5q26 — remotely triggerable denial of service in qs.stringify.
   # Via @stryker-mutator/core.
-  qs@>=6.11.1 <=6.15.1: "^6.15.2"
+  # GHSA-68fv-2mgg-jv7q — event-loop denial of service via source-map section offsets. Via css-tree (runtime).
+  source-map-js@>=1.0.0 <1.2.2: "^1.2.2"
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f — Windows command/argument injection. Via eslint, @stryker-mutator/core.
+  cross-spawn@>=7.0.0 <7.1.1: "^7.1.1"
+  # Advisories: fast-uri up to 3.1.9 (authority injection, host confusion). Via @commitlint/cli, @stryker-mutator/core.
+  fast-uri@>=3.0.0 <3.1.9: "^3.1.9"
+  # Advisories: brace-expansion below 5.0.12 (recursion DoS). Via eslint.
+  brace-expansion@>=4.0.0 <5.0.12: "^5.0.12"
+  # Advisories: js-yaml below 4.3.2 (merge-key CPU use). Via @commitlint/cli.
+  js-yaml@>=4.0.0 <4.3.2: "^4.3.2"
+  # Advisories: qs up to 6.16.0. Via @stryker-mutator/core.
+  qs@>=6.11.1 <=6.16.0: "^6.16.1"
+  zod@<4.6.6: "^4.6.6"
+  es-toolkit@>=1.26.0 <1.53.1: "^1.53.1"
+  minimatch@>=7.0.0 <11.0.1: "^11.0.1"
+  glob@>=9.0.0 <14.0.6: "^14.0.6"
+  semver@>=7.0.0 <7.8.6: "^7.8.6"
+  # GHSA-wp8c-jm64-5g84 — DoS through incorrect low-surrogate pairing. Via rehype-parse (dev).
+  parse5@>=7.0.0 <8.1.1: "^8.1.1"
